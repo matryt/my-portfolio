@@ -3,8 +3,8 @@ import { initReactI18next } from 'react-i18next';
 import LanguageDetector from 'i18next-browser-languagedetector';
 
 // Traductions
-import fr from './locales/fr.json' assert { type: 'json' };
-import en from './locales/en.json' assert { type: 'json' };
+import fr from './locales/fr.json' with { type: 'json' };
+import en from './locales/en.json' with { type: 'json' };
 
 i18n
   .use(LanguageDetector)

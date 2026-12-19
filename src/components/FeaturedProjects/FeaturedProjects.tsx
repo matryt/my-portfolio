@@ -13,17 +13,21 @@ import {
 } from '../../utils/projectUtils';
 import './FeaturedProjects.scss';
 
+// Les 3 projets mis en avant (triés par `order`), ou à défaut les 3 premiers
+const selectFeaturedProjects = (projects: ProjectData[]): ProjectData[] => {
+  const featured = projects
+    .filter(isFeaturedProject)
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+  if (featured.length > 0) return featured.slice(0, 3);
+  return projects.slice(0, 3);
+};
+
 const FeaturedProjects: React.FC = () => {
   const { projects, loading } = useProjects();
   const { t } = useTranslation();
 
-  const featuredProjects = useMemo(() => {
-    const featured = projects.filter(isFeaturedProject);
-    featured.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-
-    if (featured.length > 0) return featured.slice(0, 3);
-    return projects.slice(0, 3);
-  }, [projects]);
+  const featuredProjects = useMemo(() => selectFeaturedProjects(projects), [projects]);
 
   const getKicker = (p: ProjectData) => {
     const domain = getProjectDomain(p);

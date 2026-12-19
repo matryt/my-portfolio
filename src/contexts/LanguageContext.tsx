@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -23,16 +23,11 @@ const normalizeLanguage = (lang: string): 'fr' | 'en' => {
 
 export const LanguageProvider: React.FC<LanguageProviderProps> = ({ children }) => {
   const { i18n } = useTranslation();
-  const [language, setLanguageState] = useState<'fr' | 'en'>('fr');
-
-  useEffect(() => {
-    // Synchroniser avec i18next et normaliser la langue
-    const normalizedLang = normalizeLanguage(i18n.language);
-    setLanguageState(normalizedLang);
-  }, [i18n.language]);
+  // La langue est dérivée d'i18next : useTranslation re-rend ce composant
+  // à chaque changement de langue, pas besoin de la recopier dans un state.
+  const language = normalizeLanguage(i18n.language ?? 'fr');
 
   const setLanguage = (lang: 'fr' | 'en') => {
-    setLanguageState(lang);
     i18n.changeLanguage(lang);
   };
 
