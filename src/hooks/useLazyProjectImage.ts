@@ -71,70 +71,71 @@ export const useLazyProjectImage = (
     delay,
   });
 
-  // State local pour gérer l'état du chargement
-  const [imageState, setImageState] = useState<LazyImageState>({
-    isLoaded: false,
-    hasError: false,
-    isLoading: false,
-    isVisible: false,
-    imageUrl: null,
-    screenshots: [],
-  });
+  // Dernières images reçues (conservées pendant un rechargement, ex. changement de langue)
+  const [images, setImages] = useState<{ imageUrl: string | null; screenshots: string[] } | null>(null);
+  // Requête (projet + langue) à laquelle correspond la dernière réponse reçue
+  const [settled, setSettled] = useState<{ key: string; hasError: boolean } | null>(null);
 
   // Détermine si on doit charger l'image
   const shouldLoad = forceLoad || hasIntersected || isIntersecting;
+  const needsImages = Boolean(project.hasImage || project.hasScreenshots);
+  const requestKey = `${project.name}|${lang}`;
 
   // Chargement d'image personnalisé pour le lazy loading
   useEffect(() => {
-    if (!shouldLoad || (!project.hasImage && !project.hasScreenshots)) {
+    if (!shouldLoad || !needsImages) {
       return;
     }
 
-    setImageState(prev => ({ ...prev, isLoading: true, hasError: false }));
+    let cancelled = false;
 
     // Import dynamique de la fonction API
     import('../api').then(({ fetchProjectImages }) => {
       return fetchProjectImages(project.name, lang); // Utilisation de la langue
     })
     .then(data => {
-      setImageState(prev => ({
-        ...prev,
-        isLoaded: true,
-        isLoading: false,
+      if (cancelled) return;
+      setImages({
         imageUrl: data?.image || null,
         screenshots: data?.screenshots || [],
-      }));
+      });
+      setSettled({ key: requestKey, hasError: false });
     })
     .catch(error => {
+      if (cancelled) return;
       console.error(`Failed to lazy load images for ${project.name}:`, error);
-      setImageState(prev => ({
-        ...prev,
-        isLoading: false,
-        hasError: true,
-      }));
+      setSettled({ key: requestKey, hasError: true });
     });
-  }, [shouldLoad, project.name, project.hasImage, project.hasScreenshots, lang]); // Ajout de lang dans les dépendances
 
-  // Mettre à jour l'état quand la visibilité change
-  useEffect(() => {
-    setImageState(prev => ({
-      ...prev,
-      isVisible: isIntersecting || hasIntersected,
-    }));
-  }, [isIntersecting, hasIntersected]);
+    return () => {
+      cancelled = true;
+    };
+  }, [shouldLoad, needsImages, project.name, lang, requestKey]);
+
+  // États dérivés : rien à synchroniser via un effet
+  const isCurrent = settled?.key === requestKey;
+  const imageState: LazyImageState = {
+    isVisible: isIntersecting || hasIntersected,
+    isLoading: shouldLoad && needsImages && !isCurrent,
+    hasError: isCurrent && settled.hasError,
+    isLoaded: images !== null,
+    imageUrl: images?.imageUrl ?? null,
+    screenshots: images?.screenshots ?? [],
+  };
+  const { isVisible, isLoading, isLoaded, hasError } = imageState;
 
   // Debug en mode développement
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
       console.log(`[LazyLoad] ${project.name}:`, {
         shouldLoad,
-        isVisible: imageState.isVisible,
-        isLoading: imageState.isLoading,
-        isLoaded: imageState.isLoaded,
-        hasError: imageState.hasError,
+        isVisible,
+        isLoading,
+        isLoaded,
+        hasError,
       });
     }
-  }, [project.name, shouldLoad, imageState]);
+  }, [project.name, shouldLoad, isVisible, isLoading, isLoaded, hasError]);
 
   return {
     ref: ref as React.RefObject<HTMLElement>,
